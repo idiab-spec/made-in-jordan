@@ -23,6 +23,11 @@ window.MIJ = {
     growth2025: 10.2,         // industrial exports growth 2025 vs revised 2024, JCI
     // Industrial exports per year (JCI). 2024 as revised by JCI in March 2026; 2019–2023 as first published.
     exportsYearly: [[2019, 4629], [2020, 4691], [2021, 5623], [2022, 7985], [2023, 7766], [2024, 8070], [2025, 8893]],
+    // January-September 2026 (JCI chairman's statement, Jo24, 29 Nov 2026). JD million; growth against the same months of 2025.
+    latest: {
+      exports: 6930, growth: 7.9, share: 94, chem: 2110, chemGrowth: 13.6,
+      markets: [['CH', 173, 184], ['CN', 321, 89], ['ID', 115, 63], ['NL', 116, 57], ['AE', 281, 28], ['SY', 218, 25], ['PS', 160, 25], ['IQ', 843, 24]]
+    },
     // National (domestic) exports by destination, 2024, USD million (UN Comtrade, flow DX). 'other' includes free zones.
     exportsByDest: { year: 2024, usd: [['US', 3110.5], ['SA', 1584.9], ['IN', 1395.7], ['IQ', 1275.0], ['AE', 448.8], ['CN', 314.7], ['PS', 284.3], ['EG', 230.6], ['KW', 217.7], ['QA', 171.5], ['other', 3046.7]], total: 12080.4 },
     // Industrial exports by JCI sector, January–November 2025, JD million (JCI report, Feb 2026). Adds up to 7,969.
@@ -127,6 +132,41 @@ window.MIJ = {
 
   // Platform projection at the end of year two (targets, not real data)
   insights: { factories: 1240, products: 18600, quotes: 3420, countries: 64 },
+
+  // Buying requests (sample). p = product asked for, or q = a search term when no factory makes it.
+  // offers: [city, price in JD per unit, lead days, rating]
+  requests: [
+    { id: 'r1', sector: 'building', p: 'p18', qty: [4000, 'm2'], from: 'SA', buyer: 'contractor', cert: 'CE', days: 9, offers: [['muwaqqar', 15.2, 24, 4.9], ['tafila', 14.6, 38, 4.5], ['karak', 16.9, 18, 4.7]] },
+    { id: 'r2', sector: 'cosmetics', p: 'p05', qty: [12000, 'pc'], from: 'DE', buyer: 'retail', cert: 'ISO 22716', days: 14, offers: [['karak', 1.42, 25, 4.6], ['salt', 1.36, 32, 4.4]] },
+    { id: 'r3', sector: 'textiles', p: 'p17', qty: [3500, 'set'], from: 'AE', buyer: 'hospital', cert: 'OEKO-TEX', days: 6, offers: [['irbid', 8.1, 30, 4.7]] },
+    { id: 'r4', sector: 'furniture', p: 'p21', qty: [180, 'room'], from: 'QA', buyer: 'hotel', cert: 'BS 7176', days: 21, offers: [['madaba', 1480, 85, 4.9], ['sahab', 1620, 70, 4.6]] },
+    { id: 'r5', sector: 'paper', p: 'p22', qty: [250000, 'pc'], from: 'JO', buyer: 'food', cert: 'FSC', days: 5, offers: [['aqaba', 0.31, 9, 4.6], ['sahab', 0.29, 14, 4.5], ['irbid', 0.33, 8, 4.3], ['muwaqqar', 0.3, 12, 4.4]] },
+    { id: 'r6', sector: 'mining', q: 'glass', qty: [600000, 'pc'], from: 'JO', buyer: 'food', cert: '', days: 18, offers: [], gap: true }
+  ],
+
+  // Sectors a factory can also serve besides its own (used by request matching)
+  also: { f02: ['cosmetics'], f03: ['pharma', 'chemicals'], f04: ['electrical'], f06: ['machinery', 'building'], f07: ['paper', 'building'], f08: ['furniture'], f09: ['furniture', 'mining'], f10: ['building'], f11: ['plastics'], f12: ['building', 'chemicals'], f13: ['cosmetics'] },
+
+  // Factory network (sample): from supplies to with product p
+  links: [
+    { id: 'l1', from: 'f11', to: 'f01', p: 'p22' },
+    { id: 'l2', from: 'f07', to: 'f13', p: 'p14' },
+    { id: 'l3', from: 'f12', to: 'f13', p: 'p25' },
+    { id: 'l4', from: 'f06', to: 'f05', p: 'p11' },
+    { id: 'l5', from: 'f11', to: 'f02', p: 'p22' }
+  ],
+  linkGap: { q: 'glass', need: ['f01', 'f03', 'f13'] },
+  surplus: [
+    { id: 's1', type: 'recycle', sector: 'food', city: 'irbid', qty: [40, 't'], price: [65, 't'] },
+    { id: 's2', type: 'machine', sector: 'pharma', city: 'sahab', qty: [1, 'unit'], price: [48000, 'unit'] },
+    { id: 's3', type: 'recycle', sector: 'plastics', city: 'zarqa', qty: [12, 't'], price: [410, 't'] },
+    { id: 's4', type: 'material', sector: 'building', city: 'muwaqqar', qty: [300, 'm2'], price: [6.5, 'm2'] }
+  ],
+  pools: [
+    { id: 'g1', sector: 'paper', joined: 7, goal: 10, save: 12 },
+    { id: 'g2', sector: 'plastics', joined: 5, goal: 8, save: 9 },
+    { id: 'g3', sector: 'machinery', joined: 11, goal: 12, save: 15 }
+  ],
 
   plans: [
     { id: 'starter', price: 250, subs: 720 },
