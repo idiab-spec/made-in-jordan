@@ -9,8 +9,8 @@
   const FEATURED = ['p07', 'p01', 'p11', 'p18', 'p09', 'p05', 'p03', 'p16'];
   const SECTOR_PHOTO = { food: 'p01', pharma: 'p03', chemicals: 'p27', mining: 'p24', machinery: 'p09', electrical: 'p13', plastics: 'p14', textiles: 'p16', building: 'p18', furniture: 'p21', cosmetics: 'p05', paper: 'p22' };
   const OPP_PHOTO = { o1: 'p24', o2: 'p13', o3: 'p03', o4: 'p04', o5: 'p16', o6: 'p09' };
-  const TOUR = [['home', '.hero-inner'], ['search', '.filters'], ['p07', '.p-head'], ['f02', '.f-head'], ['requests', '.rq-layout'], ['network', '.net-body'], ['invest', '.opps'], ['insights', '.kpis'], ['join', '.plans'], ['admin', '.queue-panel'], ['model', '.flow']];
-  const TOUR_TEXT = [1, 2, 3, 4, 10, 11, 5, 6, 7, 8, 9];
+  const TOUR = [['home', '.hero-inner'], ['search', '.filters'], ['p07', '.p-head'], ['f02', '.f-stats'], ['requests', '.rq-layout'], ['network', '.net-body', 0], ['invest', '.opps'], ['insights', '.kpis'], ['join', '.plans'], ['admin', '.queue-panel'], ['model', '.flow'], ['model', '.sides']];
+  const TOUR_TEXT = [1, 2, 3, 4, 10, 11, 5, 6, 7, 8, 9].map(n => 'tour.s' + n).concat('home.partner.line');
   const PAGES = ['home', 'search', 'factories', 'requests', 'network', 'invest', 'insights', 'join', 'admin', 'model'];
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fineHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
@@ -51,11 +51,12 @@
     if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
     return vars && state.lang === 'ar' ? arabicCount(s) : s;
   }
-  // Arabic nouns change with the number before them: 9 أيام, but 14 يومًا. [as written, after 3-10, after 11-99]
-  const AR_NOUNS = [['يومًا', 'أيام', 'يومًا'], ['شهرًا', 'أشهر', 'شهرًا'], ['سنوات', 'سنوات', 'سنة'], ['دقيقة', 'دقائق', 'دقيقة'], ['ساعة', 'ساعات', 'ساعة'], ['مصانع', 'مصانع', 'مصنعًا'], ['مصنع', 'مصانع', 'مصنعًا'], ['شركة', 'شركات', 'شركة'], ['منتج', 'منتجات', 'منتجًا']];
+  // Arabic nouns change with the number before them: 9 أيام, but 14 يومًا. [as written, after 3-10, after 11-99, one, two]
+  const AR_NOUNS = [['يومًا', 'أيام', 'يومًا'], ['شهرًا', 'أشهر', 'شهرًا'], ['سنوات', 'سنوات', 'سنة'], ['دقيقة', 'دقائق', 'دقيقة', 'دقيقة', 'دقيقتين'], ['ساعة', 'ساعات', 'ساعة', 'ساعة', 'ساعتين'], ['مصانع', 'مصانع', 'مصنعًا'], ['مصنع', 'مصانع', 'مصنعًا', 'مصنع واحد', 'مصنعان'], ['شركة', 'شركات', 'شركة'], ['منتج', 'منتجات', 'منتجًا', 'منتج واحد', 'منتجان']];
   function arabicCount(s) {
     return s.replace(/(\d[\d,]*) ([\u0600-\u06ff]+)(?! مُدرج)/g, (m, d, w) => {
-      const noun = AR_NOUNS.find(x => x[0] === w), n = +d.replace(/,/g, '') % 100;
+      const noun = AR_NOUNS.find(x => x[0] === w), all = +d.replace(/,/g, ''), n = all % 100;
+      if (noun && (all === 1 || all === 2) && noun[2 + all]) return noun[2 + all];
       return !noun || n < 3 ? m : `${d} ${n <= 10 ? noun[1] : noun[2]}`;
     });
   }
@@ -63,7 +64,12 @@
   const loc = () => t('meta.locale');
   const nf = (n, o) => { try { return new Intl.NumberFormat(loc(), o).format(n); } catch (e) { return String(n); } };
   const num = n => nf(n);
-  const compact = n => nf(n, { notation: 'compact', maximumFractionDigits: 1 });
+  // 3 ملايين, but 18 مليون and 8.89 مليار
+  const arBig = s => (state.lang !== 'ar' ? s : s.replace(/^(\d+)(\s)(ألف|مليون|مليار)$/, (m, d, sp, w) => (+d >= 3 && +d <= 10 ? d + sp + { 'ألف': 'آلاف', 'مليون': 'ملايين', 'مليار': 'مليارات' }[w] : m)));
+  const compact = n => arBig(nf(n, { notation: 'compact', maximumFractionDigits: 1 }));
+  // Arabic versions of certificate names, trade agreements and sources (data.js); other languages keep the original.
+  const lab = s => (state.lang === 'ar' && D.arText[s]) || s;
+  const labHTML = s => (lab(s) === s ? `<bdi dir="ltr">${esc(s)}</bdi>` : `<bdi>${esc(lab(s))}</bdi>`);
   const tn = (key, n) => t(n === 1 && I[state.lang] && I[state.lang][key + '1'] ? key + '1' : key, { n: num(n) });
   const NBSP = ' ';
   const isolate = s => '⁨' + s + '⁩';
@@ -85,7 +91,7 @@
     const ci = parts.findIndex(p => p.type === 'currency');
     const ni = parts.findIndex(p => p.type === 'integer');
     const n = parts.filter(p => p.type !== 'currency').map(p => (p.type === 'literal' ? p.value.replace(/[‎‏]/g, '').replace(/[\s  ]+/g, NBSP) : p.value)).join('').replace(/^ +| +$/g, '');
-    return { n, cur: t(usd ? 'cur.USD' : 'cur.JOD'), prefix: ci !== -1 && ci < ni };
+    return { n: arBig(n), cur: t(usd ? 'cur.USD' : 'cur.JOD'), prefix: ci !== -1 && ci < ni };
   }
   function joinMoney(cur, n, prefix) {
     const tight = prefix && cur.length === 1;
@@ -101,12 +107,18 @@
   const estName = id => t('est.' + id);
   const city = id => t('city.' + id);
   const unitName = u => t('u.' + u);
-  const qty = ([q, u]) => num(q) + NBSP + (q === 1 ? unitName(u) : t('us.' + u));
-  const qtyCompact = ([q, u]) => (q >= 1e6 ? compact(q) : num(q)) + NBSP + t('us.' + u);
+  // [one, two, 3-10, 11-99, hundreds]
+  const AR_UNITS = { l: ['لتر واحد', 'لتران', 'لترات', 'لترًا', 'لتر'], t: ['طن واحد', 'طنان', 'أطنان', 'طنًا', 'طن'], pc: ['قطعة واحدة', 'قطعتان', 'قطع', 'قطعة', 'قطعة'], unit: ['وحدة واحدة', 'وحدتان', 'وحدات', 'وحدة', 'وحدة'], set: ['طقم واحد', 'طقمان', 'أطقم', 'طقمًا', 'طقم'], m: ['متر واحد', 'متران', 'أمتار', 'مترًا', 'متر'], board: ['لوح واحد', 'لوحان', 'ألواح', 'لوحًا', 'لوح'], room: ['غرفة واحدة', 'غرفتان', 'غرف', 'غرفة', 'غرفة'] };
+  function arQty(q, u) {
+    const w = AR_UNITS[u], r = q % 100;
+    return q <= 2 ? w[q - 1] : num(q) + NBSP + (r >= 3 && r <= 10 ? w[2] : r > 10 ? w[3] : w[4]);
+  }
+  const qty = ([q, u]) => state.lang === 'ar' && AR_UNITS[u] && q >= 1 && q % 1 === 0 ? arQty(q, u) : num(q) + NBSP + (q === 1 ? unitName(u) : t('us.' + u));
+  const qtyCompact = ([q, u]) => (q >= 1e6 ? compact(q) + NBSP + t('us.' + u) : qty([q, u]));
   function specVal(v) {
     if (typeof v === 'object') return t(v.k, { n: num(v.n) });
     if (v[0] === '@') return t(v.slice(1));
-    return `<bdi dir="ltr">${esc(v)}</bdi>`;
+    return labHTML(v);
   }
   function splitTitle(s) {
     const m = s.match(/^(.*[,،，、])\s*(.+)$/);
@@ -303,7 +315,7 @@
         ['JIEC figures, Al Rai (28 Jul 2026)', 'https://alrai.com/article/10968903'],
         ['JCI, January–September 2026 (Jo24, 29 Nov 2026)', 'https://jo24.net/article/584382'],
         ['Jordan Times (18 Jul 2026)', 'https://jordantimes.com/news/local/industrial-exports-reach-record-jd89b-in-2025-jci']
-      ].map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener">${l}</a>`).join(' · ')}</p>
+      ].map(([l, u]) => `<a href="${u}" target="_blank" rel="noopener">${lab(l)}</a>`).join(' · ')}</p>
     </div></footer>`;
   }
 
@@ -312,7 +324,7 @@
     const i = state.tour, n = TOUR.length, last = i === n - 1;
     return `<div class="tour glass" role="dialog" aria-label="${t('tour.title')}">
       <div class="tour-top"><span class="kicker">${icon('play')}${t('tour.title')} · ${t('tour.step', { a: num(i + 1), b: num(n) })}</span><button class="tour-x" data-tour="exit" aria-label="${t('tour.exit')}">${icon('x')}</button></div>
-      <p class="tour-text">${t('tour.s' + TOUR_TEXT[i])}</p>
+      <p class="tour-text">${t(TOUR_TEXT[i])}</p>
       <div class="tour-bar"><i style="width:${(((i + 1) / n) * 100).toFixed(1)}%"></i></div>
       <div class="tour-btns">${i > 0 ? `<button class="btn btn-glass btn-sm" data-tour="back">${t('tour.back')}</button>` : ''}<button class="btn btn-primary btn-sm" data-tour="${last ? 'exit' : 'next'}">${last ? t('tour.end') : t('tour.next')}</button></div>
     </div>`;
@@ -378,7 +390,7 @@
     return `<h3>${t('filter.title')}</h3>
       <div class="field"><label for="f-sector">${t('filter.sector')}</label><select id="f-sector">${opt('', t('filter.all'), state.f.sector)}${D.sectors.map(s => opt(s.id, secName(s.id), state.f.sector)).join('')}</select></div>
       <div class="field"><label for="f-estate">${t('filter.estate')}</label><select id="f-estate">${opt('', t('filter.all'), state.f.estate)}${D.estates.map(e => opt(e.id, city(e.id), state.f.estate)).join('')}</select></div>
-      <div class="field"><label for="f-cert">${t('filter.cert')}</label><select id="f-cert">${opt('', t('filter.all'), state.f.cert)}${allCerts().map(c => opt(c, c, state.f.cert)).join('')}</select></div>
+      <div class="field"><label for="f-cert">${t('filter.cert')}</label><select id="f-cert">${opt('', t('filter.all'), state.f.cert)}${allCerts().map(c => opt(c, esc(lab(c)), state.f.cert)).join('')}</select></div>
       <label class="check"><input type="checkbox" id="f-priced" ${state.f.priced ? 'checked' : ''}>${t('filter.priceOnly')}</label>
       <button class="btn btn-glass btn-sm" data-clear>${t('filter.clear')}</button>`;
   }
@@ -407,7 +419,7 @@
   function haystack(p) {
     if (!p._hay) {
       const f = F[p.f];
-      const parts = [p.tags, p.hs, f.name.en, f.name.ar];
+      const parts = [p.tags, D.arWords[p.id], p.hs, f.name.en, f.name.ar];
       LANGS.forEach(l => { const d = I[l]; parts.push(d[p.id + '.n'], d['sec.' + p.sector], d['city.' + f.estate]); });
       p._hay = norm(parts.join(' '));
     }
@@ -501,8 +513,8 @@
         </section>
         <section class="glass panel" ${rv(1)}><h2>${t('p.quality')}</h2>
           <div class="verified">${icon('shield')}<div><b>${t('p.verified')}</b><p class="small muted">${t('p.verifiedText')}</p></div></div>
-          <div class="field"><span class="label">${t('p.certs')}</span><div class="certs">${p.certs.map(c => `<span class="cert">${icon('check')}<bdi dir="ltr">${c}</bdi></span>`).join('')}</div></div>
-          <div class="field"><span class="label">${t('p.trade')}</span><div class="chips">${p.trade.map(x => `<span class="chip"><bdi dir="ltr">${x}</bdi></span>`).join('')}</div></div>
+          <div class="field"><span class="label">${t('p.certs')}</span><div class="certs">${p.certs.map(c => `<span class="cert">${icon('check')}${labHTML(c)}</span>`).join('')}</div></div>
+          <div class="field"><span class="label">${t('p.trade')}</span><div class="chips">${p.trade.map(x => `<span class="chip">${labHTML(x)}</span>`).join('')}</div></div>
           <div class="field"><span class="label">${t('p.exportsTo')}</span><div class="chips">${p.markets.map(c => `<span class="chip">${country(c)}</span>`).join('')}</div></div>
         </section>
       </div>
@@ -540,7 +552,7 @@
         <section style="min-width:0">${sectionHead(t('f.products'))}<div class="products">${prods.map((p, i) => productCard(p, i)).join('')}</div></section>
         <aside class="grid">
           <div class="glass panel" data-reveal id="contact"><h3>${t('f.contact')}</h3><p class="small muted">${t('f.contactNote')}</p><button class="btn btn-primary btn-sm" data-go="${prods[0].id}" style="justify-self:start">${t('p.quote.title')}</button></div>
-          <div class="glass panel" data-reveal><h3>${t('f.certs')}</h3><div class="certs">${f.certs.map(c => `<span class="cert">${icon('check')}<bdi dir="ltr">${c}</bdi></span>`).join('')}</div></div>
+          <div class="glass panel" data-reveal><h3>${t('f.certs')}</h3><div class="certs">${f.certs.map(c => `<span class="cert">${icon('check')}${labHTML(c)}</span>`).join('')}</div></div>
           <div class="glass panel" data-reveal><h3>${t('f.markets')}</h3><div class="chips">${f.markets.map(c => `<span class="chip">${country(c)}</span>`).join('')}</div></div>
           <div class="glass panel" data-reveal><h3>${t('f.location')}</h3><p class="small muted">${estName(f.estate)}</p>${mapSVG({ sel: f.estate })}</div>
         </aside>
@@ -570,7 +582,7 @@
       const own = f.sector === sector, free = 100 - f.use, why = [[t(own ? 'rq.m.makes' : 'rq.m.related'), own]];
       let score = own ? 50 : 25;
       if (!cert) score += 20;
-      else { const ok = holds(f, cert), c = `<bdi dir="ltr">${cert}</bdi>`; score += ok ? 20 : 0; why.push([t(ok ? 'rq.m.cert' : 'rq.m.nocert', { c }), ok]); }
+      else { const ok = holds(f, cert), c = labHTML(cert); score += ok ? 20 : 0; why.push([t(ok ? 'rq.m.cert' : 'rq.m.nocert', { c }), ok]); }
       if (to === 'JO') score += 15;
       else if (f.markets.includes(to)) { score += 15; why.push([t('rq.m.exports', { c: country(to) }), true]); }
       score += Math.min(15, free * 0.3);
@@ -587,7 +599,7 @@
       <span class="match-body"><b>${esc(fName(f))}</b><span class="small muted">${city(f.estate)}</span><span class="chips">${why.map(([w, ok]) => `<span class="chip${ok ? '' : ' chip-off'}"><span>${w}</span></span>`).join('')}</span></span>
     </a>`).join('');
   }
-  const certOptions = () => `<option value="">${t('rq.anyCert')}</option>${sectorCerts(state.rq.sector).map(c => `<option value="${esc(c)}" ${c === state.rq.cert ? 'selected' : ''}>${esc(c)}</option>`).join('')}`;
+  const certOptions = () => `<option value="">${t('rq.anyCert')}</option>${sectorCerts(state.rq.sector).map(c => `<option value="${esc(c)}" ${c === state.rq.cert ? 'selected' : ''}>${esc(lab(c))}</option>`).join('')}`;
   function updateMatches(certsToo) {
     if (certsToo) { if (!sectorCerts(state.rq.sector).includes(state.rq.cert)) state.rq.cert = ''; $('#rq-cert').innerHTML = certOptions(); }
     $('#rq-matches').innerHTML = matchesHTML();
@@ -603,7 +615,7 @@
       <div class="rq-main">
         <h3>${rqTitle(r)}</h3>
         <span class="small muted">${r.mine ? t('rq.yours') : t('buyer.' + r.buyer)} · ${country(r.from)}</span>
-        <div class="chips">${r.qty ? `<span class="chip">${Array.isArray(r.qty) ? qty(r.qty) : esc(r.qty)}</span>` : ''}${r.cert ? `<span class="chip"><bdi dir="ltr">${esc(r.cert)}</bdi></span>` : ''}${r.brand ? `<span class="chip">${t('nw.brand.t')}</span>` : ''}<span class="chip">${t('rq.closes', { n: num(r.days) })}</span></div>
+        <div class="chips">${r.qty ? `<span class="chip">${Array.isArray(r.qty) ? qty(r.qty) : esc(r.qty)}</span>` : ''}${r.cert ? `<span class="chip">${labHTML(r.cert)}</span>` : ''}${r.brand ? `<span class="chip">${t('nw.brand.t')}</span>` : ''}<span class="chip">${t('rq.closes', { n: num(r.days) })}</span></div>
       </div>
       <div class="rq-side"><span class="pill ${offers.length ? 'pill-green' : r.gap ? 'pill-gap' : 'pill-ink'}">${offers.length ? tn('rq.offers', offers.length) : r.gap ? t('ins.status.gap') : t('rq.none')}</span>${status}</div>
       ${r.gap ? `<p class="rq-more small muted">${t('rq.gap')} <button class="link-more" data-go="invest" style="font-size:14px">${t('search.empty.invest')}</button></p>` : ''}
@@ -723,7 +735,7 @@
       ${pageHead(t('inv.eyebrow'), t('inv.title'), t('inv.sub'))}
       <section class="section-tight">
         ${sectionHead(t('inv.why.title'))}
-        <div class="why">${why.map(([ic, k, tone], i) => `<div class="card glass tilt" ${rv(i)}><span class="ico-ball ${tone}">${icon(ic)}</span><h3>${t('inv.why.' + k)}</h3><p class="small muted">${t('inv.why.' + k + 'Text')}</p>${k === 'access' ? `<div class="agreements">${agreements.map(a => `<span class="chip"><bdi dir="ltr">${a}</bdi></span>`).join('')}</div>` : ''}</div>`).join('')}</div>
+        <div class="why">${why.map(([ic, k, tone], i) => `<div class="card glass tilt" ${rv(i)}><span class="ico-ball ${tone}">${icon(ic)}</span><h3>${t('inv.why.' + k)}</h3><p class="small muted">${t('inv.why.' + k + 'Text')}</p>${k === 'access' ? `<div class="agreements">${agreements.map(a => `<span class="chip">${labHTML(a)}</span>`).join('')}</div>` : ''}</div>`).join('')}</div>
       </section>
       <section class="section-tight">
         ${sectionHead(t('inv.opps.title'), t('inv.opps.sub'))}
@@ -752,7 +764,8 @@
   function lineChart(id, points, { max, ticks, fmt, label }) {
     const n = points.length;
     CHARTS[id] = { points, fmt, max };
-    const grid = ticks.map(g => `<line class="grid-line" x1="${G.pl}" x2="${G.W - G.pr}" y1="${gy(g, max)}" y2="${gy(g, max)}"/><text class="axis-text" x="${G.pl - 10}" y="${gy(g, max) + 4}" text-anchor="end">${esc(fmt(g))}</text>`).join('');
+    const lbl = v => (t('meta.dir') === 'rtl' ? '\u2067' + esc(fmt(v)) + '\u2069' : esc(fmt(v))); // the chart runs left to right, its labels don't
+    const grid = ticks.map(g => `<line class="grid-line" x1="${G.pl}" x2="${G.W - G.pr}" y1="${gy(g, max)}" y2="${gy(g, max)}"/><text class="axis-text" x="${G.pl - 10}" y="${gy(g, max) + 4}" text-anchor="end">${lbl(g)}</text>`).join('');
     const pts = points.map(([, v], i) => `${gx(i, n).toFixed(1)},${gy(v, max).toFixed(1)}`);
     const xs = points.map(([l], i) => `<text class="axis-text" x="${gx(i, n)}" y="${G.H - 8}" text-anchor="middle">${esc(l)}</text>`).join('');
     const lx = gx(n - 1, n), ly = gy(points[n - 1][1], max);
@@ -763,12 +776,12 @@
       <line class="cross" x1="0" x2="0" y1="${G.pt}" y2="${gy(0, max)}" visibility="hidden"/>
       ${points.map(([, v], i) => `<circle class="dot" cx="${gx(i, n)}" cy="${gy(v, max)}" r="3.5"/>`).join('')}
       <circle class="end" cx="${lx}" cy="${ly}" r="6"/>
-      <text class="end-text" x="${lx + 12}" y="${ly + 5}">${esc(fmt(points[n - 1][1]))}</text>
+      <text class="end-text" x="${lx + 12}" y="${ly + 5}">${lbl(points[n - 1][1])}</text>
       ${xs}
       <rect class="hit" x="${G.pl}" y="0" width="${G.W - G.pl - G.pr}" height="${G.H}" fill="transparent"/>
     </svg>`;
   }
-  const src = s => `<p class="source">${t('ins.src', { s })}</p>`;
+  const src = s => `<p class="source">${t('ins.src', { s: lab(s) })}</p>`;
 
   function viewInsights() {
     const R = D.real, N = D.national;
@@ -778,7 +791,7 @@
       [counter(N.exportsShare, 'pct'), 'ins.k.share', ''],
       [counter(R.gdpShare, 'pct'), 'ins.k.gdp', ''],
       [counter(N.workers, 'num'), 'ins.k.workers', ''],
-      [counter(N.estateCompanies, 'num'), 'ins.k.jiec', 'JIEC, 07/2026']
+      [counter(N.estateCompanies, 'num'), 'ins.k.jiec', lab('JIEC, 07/2026')]
     ];
     const yearly = R.exportsYearly.map(([y, v]) => [nf(y, { useGrouping: false }), v]);
     const moneyM = v => money(v * M, true);
@@ -791,7 +804,7 @@
     return `<div class="wrap">
       ${pageHead(t('ins.eyebrow'), t('ins.title'), t('ins.sub'))}
       <div class="kpis" style="margin-top:28px">${kpis.map(([v, k, sub], i) => `<div class="kpi glass tilt" ${rv(i)}><span class="kpi-label">${t(k)}</span><span class="kpi-val">${v}</span>${sub ? `<span class="small muted">${sub}</span>` : ''}</div>`).join('')}</div>
-      <p class="source">${t('ins.src', { s: 'JCI (Mar–Jul 2026); JIEC (Al Rai, 28 Jul 2026)' })}</p>
+      <p class="source">${t('ins.src', { s: lab('JCI (Mar–Jul 2026); JIEC (Al Rai, 28 Jul 2026)') })}</p>
 
       <section class="panel glass" style="margin-top:20px" data-reveal>
         <div class="panel-head"><h3>${t('ins.now.title')}</h3><span class="pill pill-green">${icon('trend')}${t('ins.now.vs', { n: nf(R.latest.growth) })}</span></div>
@@ -799,7 +812,7 @@
           <div class="now-nums">
             <div><span class="kpi-label">${t('ins.now.exp')}</span><span class="kpi-val grad">${counter(R.latest.exports * M, 'moneyc')}</span></div>
             <div><span class="kpi-label">${t('ins.k.share')}</span><span class="kpi-val">${counter(R.latest.share, 'pct')}</span></div>
-            <div><span class="kpi-label">${t('jci.chem')}</span><span class="kpi-val">${counter(R.latest.chem * M, 'moneyc')}</span><span class="small muted">+${nf(R.latest.chemGrowth)}%</span></div>
+            <div><span class="kpi-label">${t('jci.chem')}</span><span class="kpi-val">${counter(R.latest.chem * M, 'moneyc')}</span><span class="small muted"><bdi dir="ltr">+${nf(R.latest.chemGrowth)}%</bdi></span></div>
           </div>
           <div class="table-wrap"><table class="table"><thead><tr><th>${t('ins.now.grow')}</th><th class="n">${t('ins.col.value')}</th><th class="n">${t('ins.col.growth')}</th></tr></thead><tbody>${R.latest.markets.map(([c, v, g]) => `<tr><td>${country(c)}</td><td class="n">${moneyM(v)}</td><td class="n"><b class="up"><bdi dir="ltr">+${num(g)}%</bdi></b></td></tr>`).join('')}</tbody></table></div>
         </div>
@@ -809,7 +822,7 @@
       <section class="panel glass trend" style="margin-top:20px" data-reveal>
         <div class="panel-head"><h3>${t('ins.ch.yearly')}</h3><span class="pill pill-green">${icon('trend')}${t('ins.trendDelta', { n: nf(R.exportsYearly[6][1] / R.exportsYearly[0][1], { maximumFractionDigits: 1 }) })}</span></div>
         ${lineChart('chart-yearly', yearly, { max: 10000, ticks: [0, 2500, 5000, 7500, 10000], fmt: moneyM, label: t('ins.ch.yearly') })}
-        <p class="source">${t('ins.ch.yearlyNote')} ${t('ins.src', { s: 'JCI' })}</p>
+        <p class="source">${t('ins.ch.yearlyNote')} ${t('ins.src', { s: lab('JCI') })}</p>
       </section>
 
       <div class="ins-grid" style="margin-top:20px">
@@ -896,7 +909,7 @@
     return state.queue.map(id => {
       const q = D.queue.find(x => x.id === id);
       const what = q.what.startsWith('est.') ? estName(q.what.slice(4)) : t(q.what);
-      return `<div class="qitem" data-id="${q.id}"><div style="min-width:0"><span class="pill pill-ink" style="margin-bottom:6px">${t('adm.type.' + q.type)}</span><div class="qitem-who">${esc(q.who)}</div><div class="qitem-what">${what} · ${ago(q.mins)}</div></div>
+      return `<div class="qitem" data-id="${q.id}"><div style="min-width:0"><span class="pill pill-ink" style="margin-bottom:6px">${t('adm.type.' + q.type)}</span><div class="qitem-who">${esc((x => (x ? fName(x) : lab(q.who)))(D.factories.find(x => x.name.en === q.who)))}</div><div class="qitem-what">${what} · ${ago(q.mins)}</div></div>
         <div class="qitem-actions"><button class="btn btn-sm btn-ok" data-approve>${icon('check')}${t('adm.approve')}</button><button class="btn btn-sm btn-no" data-reject>${t('adm.reject')}</button></div></div>`;
     }).join('');
   }
@@ -985,7 +998,7 @@
         </div>
       </section>
       <section class="section-tight" style="padding-bottom:80px">
-        <div class="grid g3" style="margin-bottom:56px">
+        <div class="grid g3 sides" style="margin-bottom:56px">
           ${[[t('home.partner.us.title'), 'mdl.us', 'lock', 'ink'], [t('home.partner.jiec.title'), 'mdl.jiec', 'estate', 'gold'], [t('home.partner.gets.title'), 'mdl.gain', 'trend', '']].map(([h, k, ic, tone], i) => `<div class="card glass" ${rv(i)}><span class="ico-ball ${tone}">${icon(ic)}</span><h3>${h}</h3><ul class="feats">${[1, 2, 3, 4].map(n => `<li>${icon('check')}<span>${t(`${k}.${n}`)}</span></li>`).join('')}</ul></div>`).join('')}
         </div>
         ${sectionHead(t('road.title'))}
@@ -1071,6 +1084,9 @@
     const html = document.documentElement;
     html.lang = state.lang;
     html.dir = t('meta.dir');
+    document.title = t('brand');
+    const oldTip = $('.tip');
+    if (oldTip) oldTip.hidden = true;
     $('#app').innerHTML = header() + `<main id="view">${view()}</main>` + footer() + tourPanel();
     document.body.classList.toggle('touring', state.tour >= 0);
     fitNav();
@@ -1104,7 +1120,7 @@
   function tourGo(i) {
     if (i < 0 || i >= TOUR.length) { state.tour = -1; render(); return; }
     state.tour = i;
-    const [route, sel] = TOUR[i];
+    const [route, sel, gap = 14] = TOUR[i];
     if (route === 'search') { state.q = ''; state.qKey = ''; state.qMatch = ''; state.f = blankFilters(); state.filtersOpen = true; }
     go(route).then(() => requestAnimationFrame(() => {
       const el = $(sel);
@@ -1112,8 +1128,15 @@
       el.classList.remove('tour-glow');
       void el.offsetWidth;
       el.classList.add('tour-glow');
-      const top = el.getBoundingClientRect().top + window.scrollY - 150;
-      if (top > 160) window.scrollTo({ top, behavior: 'smooth' });
+      // Show the subject with the page title when both fit above the caption; otherwise bring the subject (and its heading) up under the menu.
+      const yOf = n => { let y = 0; for (; n; n = n.offsetParent) y += n.offsetTop; return y; };
+      const prev = el.previousElementSibling, lead = prev && prev.matches('.section-head') ? prev : el;
+      const panel = $('.tour'), nav = $('.nav'), h1 = $('#view h1');
+      const navH = nav ? nav.offsetHeight : 56;
+      const need = yOf(el) + el.offsetHeight - (window.innerHeight - (panel ? panel.offsetHeight : 0) - 32);
+      if (need <= 0) return;
+      const top = h1 && yOf(h1) - need >= navH + 10 ? need : yOf(lead) - navH - gap;
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     }));
   }
 
