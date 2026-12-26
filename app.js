@@ -1311,4 +1311,10 @@
   const start = location.hash.replace('#', '');
   if (validRoute(start)) state.route = start;
   render();
+  // On claude.ai an update reloads open pages: hand the visitor's place and entries to the new version
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot && hot.ready) {
+    hot.snapshot(() => ({ ...state, menuOpen: false }));
+    hot.ready(d => { if (d && validRoute(d.route)) { Object.assign(state, d); render(); } });
+  }
 })();
